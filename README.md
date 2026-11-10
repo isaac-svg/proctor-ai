@@ -5,7 +5,7 @@ YOLO cellphone detection (`obd.py`), Silero VAD voice-activity detection (`vad.p
 typed suspicious-activity events by `events.py`'s `EventDetector`.
 
 **Provenance**: this is a separate upstream project (`github.com/martin-kagya/proctor-ai`),
-checked out here as a sibling of [`shepherd-ai`](../shepherd-ai)/[`shepherd-backend`](../shepherd-backend)/
+checked out here as a sibling of [`shepherd-desktop`](../shepherd-desktop)/[`shepherd-backend`](../shepherd-backend)/
 [`shepherd-dashboard`](../shepherd-dashboard) but not owned by that project — see
 `shepherd-ai/docs/PLATFORM_OWNER_GUIDE.md` §5. There is no upstream `LICENSE` file; confirm terms
 with the author before this code ships in a real product, independent of the technical integration
@@ -26,7 +26,7 @@ The service is split in two so the interesting logic can be tested and tuned wit
 
 Every "sustained" behaviour is a **ratio over a time window with hysteresis** (`rules/episodes.py`),
 so one glance, blink or dropped frame can't fire or cancel it. See
-[`shepherd-ai/docs/ANTI_CHEAT.md`](../shepherd-ai/docs/ANTI_CHEAT.md) for the full alert catalogue,
+[`shepherd-desktop/docs/ANTI_CHEAT.md`](../shepherd-desktop/docs/ANTI_CHEAT.md) for the full alert catalogue,
 what each is worth, and privacy handling.
 
 **Evidence clips** (`evidence.py`): a rolling in-memory buffer (~12 small keyframes, ~8 s of audio).
@@ -91,7 +91,7 @@ python main.py
 `WS /analyze/{session_id}`, one connection per exam session, receiving JPEG snapshot frames +
 raw PCM audio chunks and returning `AI_ANALYSIS`/`AI_ALERT` messages. See
 `shepherd-ai/docs/AI_INTEGRATION.md` for the full pipeline this is one piece of:
-[shepherd-ai](../shepherd-ai) captures video/audio → [shepherd-backend](../shepherd-backend)'s
+[shepherd-desktop](../shepherd-desktop) captures video/audio → [shepherd-backend](../shepherd-backend)'s
 `/ws/video-stream/{id}` authenticates and proxies to this service → this service runs detection →
 alerts flow back through the same path to Electron, which turns them into ordinary
 `SECURITY_EVENT`s through its existing evidence/policy pipeline.
