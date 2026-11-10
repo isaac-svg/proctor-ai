@@ -83,6 +83,26 @@ class ObjectObservation:
 
 
 @dataclass
+class BehaviourObservation:
+    """What the two behaviour models (behaviour.py) said about one frame.
+
+    Both answer the same question, "does this look like cheating?", from
+    different training data: the detector per person (Roboflow images), the
+    classifier for the whole frame (OEP webcam frames). Either score is None
+    when that model did not run on this frame."""
+
+    # Probability of "cheating" for the box judged to be the candidate (the one
+    # around the primary face, else the largest); None if no person was boxed.
+    detector_cheating: Optional[float] = None
+    detector_box: Optional[BoundingBox] = None
+    # People the detector boxed in total; a second one is someone else in view.
+    detector_people: int = 0
+    classifier_cheating: Optional[float] = None
+    detector_version: Optional[str] = None
+    classifier_version: Optional[str] = None
+
+
+@dataclass
 class FrameQuality:
     """Cheap per-frame image statistics, all computed without any model."""
 
@@ -114,6 +134,8 @@ class FrameObservation:
     # reference: it lets the rules notice that the person at the desk *changed*
     # during the exam even when nobody enrolled at check-in.
     identity_embedding: Optional[List[float]] = None
+    # None when the behaviour models are off, unavailable, or skipped this frame.
+    behaviour: Optional[BehaviourObservation] = None
 
     @property
     def primary(self) -> Optional[FaceObservation]:

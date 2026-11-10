@@ -66,6 +66,14 @@ swap. If the face no longer matches the photo but is clearly the person who has 
 against the photo earlier), the result is `APPEARANCE_CHANGED` (glasses, a mask, lighting) for a human to look at, not a
 critical accusation. A swap raises one alert, not several.
 
+**Behaviour models** (`behaviour.py`, `rules/behaviour.py`). Two trained models each rate a frame as `cheating` or
+`normal`: a YOLO11n detector per person, and a YOLO11n-cls classifier for the whole frame. They run with onnxruntime
+(no Ultralytics), so the server does the same pre- and post-processing the desktop app will. Both are often wrong on
+a single frame, so `BEHAVIOUR_SUSPECTED` needs most of an 8-second window: LOW when one model says so, MEDIUM when both
+agree, never higher. The alert carries both scores and the model versions. The files, their pinned hashes, accuracy
+and licences are in [`behaviour_models/README.md`](behaviour_models/README.md). `PROCTOR_BEHAVIOUR=0` turns them off;
+`PROCTOR_BEHAVIOUR_EVERY_N` runs them on every Nth frame. They cost about another 0.15 of a core per candidate.
+
 **Not built:** blink/liveness detection. Frames arrive about once a second and a blink lasts a fraction of that, so it
 cannot be observed reliably at this frame rate. Anything sold as liveness here would be a guess.
 

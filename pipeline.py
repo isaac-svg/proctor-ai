@@ -20,6 +20,7 @@ from observations import AlertEvent, AudioObservation, FrameObservation
 from pipeline_config import PipelineConfig
 from rules.attention import LookAwayRule
 from rules.audio import MicrophoneStateRule, MultipleVoicesRule, SpeechRule, WhisperRule
+from rules.behaviour import BehaviourRule
 from rules.camera import CameraCoveredRule, CameraFeedWatchdog, CameraFrozenRule
 from rules.identity import IdentityRule
 from rules.objects import ProhibitedObjectRule
@@ -40,6 +41,7 @@ class ProctorPipeline:
         self.attention = LookAwayRule(c)
         self.identity = IdentityRule(c)
         self.objects = ProhibitedObjectRule(c)
+        self.behaviour = BehaviourRule(c)
 
         self.speech = SpeechRule(c)
         self.whisper = WhisperRule(c)
@@ -76,12 +78,13 @@ class ProctorPipeline:
         events += self.attention.on_frame(obs)
         events += self.identity.on_frame(obs)
         events += self.objects.on_frame(obs)
+        events += self.behaviour.on_frame(obs)
         return events
 
     def annotations(self) -> List[tuple]:
         """Boxes worth marking on the evidence frame for the observation just processed: confirmed prohibited
         objects, and -- while more than one person is in view -- the people, so a reviewer can see who was counted."""
-        marks: List[tuple] = list(self.objects.confirmed_boxes())
+        marks: List[tuple] = list(self.objects.confirmed_boxes()) + self.behaviour.annotation()
         f = self._last_frame
         if f is not None and self.multiple.person_count >= 2:
             marks += [("person", p.box) for p in f.persons if p.confidence >= self.cfg.person_min_confidence and p.box.area >= self.cfg.person_min_area]
@@ -139,6 +142,13 @@ class ProctorPipeline:
         }
         if self.identity.last_similarity is not None:
             snap["identity_similarity"] = round(self.identity.last_similarity, 3)
+        b = f.behaviour
+        if b is not None:
+            snap["behaviour"] = {
+                "detector_cheating": None if b.detector_cheating is None else round(b.detector_cheating, 3),
+                "classifier_cheating": None if b.classifier_cheating is None else round(b.classifier_cheating, 3),
+                "episode": self.behaviour.active,
+            }
         if self._last_audio is not None:
             snap["audio_level_dbfs"] = round(self._last_audio.rms_dbfs, 1)
             snap["speaking"] = self.speech.speaking

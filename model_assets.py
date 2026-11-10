@@ -53,6 +53,47 @@ WESPEAKER = ModelAsset(
 )
 
 
+BUNDLED_DIR = Path(__file__).resolve().parent / "behaviour_models"
+
+
+@dataclass(frozen=True)
+class BundledModel:
+    """A model shipped inside this repo rather than downloaded. Still pinned: a
+    file swapped on disk is refused at load, not silently run."""
+
+    filename: str
+    sha256: str
+    # Stamped on every alert the model contributes to, so a reviewer (and the
+    # next training run) knows which model said it.
+    version: str
+
+
+# The two behaviour models (behaviour.py). Trained in the exam_malpractice_training
+# notebook and exported to ONNX with Ultralytics 8.4.208, opset 12, fixed input size.
+# See behaviour_models/README.md for data sources, licences and measured accuracy.
+MALPRACTICE_DETECTOR = BundledModel(
+    "malpractice_det.onnx",
+    "b3f447460213a5760a7fda797e43f33d29521d59432ac9e27f9822df43ef56c4",
+    "malpractice-det-2026-11-10",
+)
+CHEATING_CLASSIFIER = BundledModel(
+    "oep_cls.onnx",
+    "0519e1563d99ee033742667d400da80e27cfd02e9e944cbca76f1e601d521f48",
+    "oep-cls-2026-11-10",
+)
+
+
+def verify_bundled(model: BundledModel, directory: Path = BUNDLED_DIR) -> Path:
+    """Path of a bundled model, after checking it is the pinned file. Raises
+    ModelIntegrityError if it is missing or does not match."""
+    path = directory / model.filename
+    if not path.exists():
+        raise ModelIntegrityError(f"{model.filename}: not found in {directory}")
+    if _sha256(path) != model.sha256:
+        raise ModelIntegrityError(f"{model.filename}: does not match its pinned SHA-256; refusing to load it")
+    return path
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:

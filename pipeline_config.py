@@ -169,6 +169,24 @@ class PipelineConfig:
     near_face_distance: float = 1.6
 
     # ------------------------------------------------------------------
+    # Behaviour models (behaviour.py, rules/behaviour.py)
+    # ------------------------------------------------------------------
+    # Both models label a single frame "cheating" or "normal". On their own
+    # validation set the detector called 17% of honest people "cheating", so a
+    # single frame means little: an alert needs most of an 8-second window, and
+    # one model alone is only LOW. Both agreeing is MEDIUM; nothing here goes
+    # higher until the models have been measured on real exam footage (false
+    # alerts per honest hour). The thresholds are deliberately above 0.5 for
+    # the same reason; set them from that measurement.
+    behaviour_detector_threshold: float = 0.60
+    behaviour_classifier_threshold: float = 0.70
+    behaviour_window_s: float = 8.0
+    behaviour_on_ratio: float = 0.75
+    behaviour_min_samples: int = 5
+    behaviour_off_ratio: float = 0.25
+    behaviour_cooldown_s: float = 120.0
+
+    # ------------------------------------------------------------------
     # Audio
     # ------------------------------------------------------------------
     speech_detected_cooldown_s: float = 60.0

@@ -146,6 +146,7 @@ def health(response: Response) -> Dict[str, Any]:
         "capabilities": capabilities,
         # Which object model and settings are really running (an operator can change them by environment).
         "object_detection": obd.describe(),
+        "behaviour_models": manager.shared.describe_behaviour(),
         "unavailable": sorted(manager.shared.errors),
         "errors": dict(manager.shared.errors),
         "uptime_seconds": int(time.time() - _STARTED_AT),

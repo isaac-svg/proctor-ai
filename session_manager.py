@@ -22,6 +22,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional
 import cv2
 import numpy as np
 
+import behaviour
 from audio_features import analyze_window
 from evidence import EvidenceBuffer
 from face_identity import EnrollmentResult, FaceIdentityVerifier, cosine
@@ -30,6 +31,7 @@ from frame_quality import compute_quality
 from obd import detect_objects
 from observations import (
     AlertEvent,
+    BehaviourObservation,
     BoundingBox,
     FaceObservation,
     FrameObservation,
@@ -72,6 +74,8 @@ class SharedModels:
         self._identity_tried = False
         self._speaker: Optional[SpeakerEmbedder] = None
         self._speaker_tried = False
+        self._behaviour: Optional[behaviour.BehaviourModels] = None
+        self._behaviour_tried = False
         self.errors: Dict[str, str] = {}
 
     @property
@@ -96,11 +100,32 @@ class SharedModels:
                     self.errors["speaker_diarization"] = "onnxruntime or model unavailable"
             return self._speaker
 
+    @property
+    def behaviour(self) -> Optional["behaviour.BehaviourModels"]:
+        """The two behaviour models, or None when turned off (PROCTOR_BEHAVIOUR=0) or unavailable."""
+        with self._lock:
+            if not self._behaviour_tried:
+                self._behaviour_tried = True
+                # Turned off on purpose is not a fault: no error, so /health stays OK.
+                if behaviour.enabled():
+                    try:
+                        self._behaviour = behaviour.BehaviourModels()
+                    except Exception as exc:  # missing onnxruntime, a file that fails its pin, ...
+                        self.errors["behaviour"] = str(exc)
+                        log.warning("behaviour models unavailable: %s", exc)
+            return self._behaviour
+
+    def describe_behaviour(self) -> Dict[str, Any]:
+        if self._behaviour is not None:
+            return self._behaviour.describe()
+        return {"state": "off" if not behaviour.enabled() else "unavailable"}
+
     def warm_up(self) -> None:
         """Load everything now, so the first real frame doesn't pay for it."""
         self._check_face_tracking()
         _ = self.identity
         _ = self.speaker
+        _ = self.behaviour
         try:
             import obd
 
@@ -132,6 +157,7 @@ class SharedModels:
             "identity": self._identity is not None,
             "speaker_diarization": self._speaker is not None,
             "objects": "objects" not in self.errors,
+            "behaviour": self._behaviour is not None,
         }
 
 
@@ -247,7 +273,22 @@ class ProctorSession:
             identity_similarity=similarity,
             identity_skipped_reason=skipped,
             identity_embedding=embedding,
+            behaviour=self._observe_behaviour(frame, faces),
         )
+
+    def _observe_behaviour(self, frame: np.ndarray, faces: List[FaceObservation]) -> Optional[BehaviourObservation]:
+        # Nobody in view: nothing to judge, and the classifier would answer ~50/50 anyway.
+        if not faces or self._frame_count % behaviour.every_n_frames():
+            return None
+        models = self.shared.behaviour
+        if models is None:
+            return None
+        try:
+            return models.observe(frame, faces[0].box)
+        except Exception as exc:  # a broken model must not silence every other rule
+            log.warning("behaviour models failed: %s", exc)
+            self.shared.errors["behaviour"] = str(exc)
+            return None
 
     @staticmethod
     def _faces_from_pose(pose: PoseResult) -> List[FaceObservation]:
